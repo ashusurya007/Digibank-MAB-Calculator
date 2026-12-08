@@ -1,0 +1,2187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DBS digibank India — MAB &amp; Shortfall Penalty Calculator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        dbs: {
+                            red: '#E31837',
+                            dark: '#111827',
+                            slate: '#1F2937'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom subtle scrollbars and number input cleanup */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        .tab-active {
+            background-color: #111827;
+            color: #ffffff;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-dbs-red flex items-center justify-center text-white font-extrabold text-lg shadow-sm">
+                    D
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">digibank MAB Calculator</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">DBS Bank India Monthly Average Balance &amp; Shortfall Estimator</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2 sm:space-x-3">
+                <span id="autoSaveBadge" class="hidden md:inline-flex items-center space-x-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span>Saved locally</span>
+                </span>
+                <button type="button" onclick="openSaveModal()" class="px-3 py-2 text-xs sm:text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition flex items-center space-x-1.5" title="Save &amp; Manage Month Snapshots">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+                    <span>Saved Months (<span id="savedCountBadge">0</span>)</span>
+                </button>
+                <button type="button" onclick="loadSampleData()" class="px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition flex items-center space-x-1.5" title="Load 30-day sample scenario">
+                    <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    <span class="hidden sm:inline">Sample</span>
+                </button>
+                <button type="button" id="clearDataBtn" onclick="clearAllData()" class="px-3 py-2 text-xs sm:text-sm font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition flex items-center space-x-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    <span id="clearDataLabel">Start Fresh</span>
+                </button>
+                <button type="button" onclick="exportCSV()" class="px-3 py-2 text-xs sm:text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition flex items-center space-x-1.5 shadow-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    <span class="hidden md:inline">Export CSV</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Save & Manage Snapshots Modal -->
+    <div id="saveModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">Save &amp; Manage Month Data</h3>
+                    <p class="text-xs text-slate-500">Your current workspace auto-saves automatically in this browser</p>
+                </div>
+                <button type="button" onclick="closeSaveModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-5">
+                <!-- Save Current Snapshot Form -->
+                <div>
+                    <label for="snapshotNameInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Save Current Month as Named Snapshot
+                    </label>
+                    <div class="flex space-x-2">
+                        <input type="text" id="snapshotNameInput" placeholder="e.g. Dec 2026 - digiSavings"
+                            class="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-900 focus:border-dbs-red focus:outline-none">
+                        <button type="button" onclick="saveNamedSnapshot()" class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-dbs-red hover:bg-red-700 rounded-xl transition shadow-sm shrink-0">
+                            Save Snapshot
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Saved Snapshots List -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Saved Snapshots</span>
+                        <span id="snapshotListCount" class="text-xs text-slate-500">0 saved</span>
+                    </div>
+                    <div id="savedSnapshotsList" class="max-h-52 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl bg-slate-50/50">
+                        <!-- Snapshot items injected by JS -->
+                    </div>
+                </div>
+
+                <!-- JSON Backup Export / Import -->
+                <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs text-slate-500">Backup or transfer across devices:</span>
+                    <div class="flex items-center space-x-2">
+                        <button type="button" onclick="exportBackupJSON()" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                            Download JSON Backup
+                        </button>
+                        <label class="px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition cursor-pointer">
+                            <span>Restore JSON</span>
+                            <input type="file" id="importJsonInput" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container (Replaces alert()) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- Top Configuration Strip -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 mb-6">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 items-end">
+
+                <!-- Account Tier Selector -->
+                <div class="md:col-span-5">
+                    <label for="tierSelect" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                        DBS digibank Account Variant
+                    </label>
+                    <select id="tierSelect" onchange="handleTierChange()" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-dbs-red focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 transition">
+                        <option value="growth_one">Growth One — ₹5,000 MAB (6% penalty, max ₹250)</option>
+                        <option value="standard" selected>Standard digiSavings / Growth — ₹10,000 MAB (6% penalty, max ₹500)</option>
+                        <option value="growth_plus">Growth Plus — ₹25,000 MAB (4% penalty, max ₹500)</option>
+                        <option value="growth_max">Growth Max — ₹1,00,000 MAB (4% penalty, max ₹500)</option>
+                        <option value="custom">Custom Tier / Manual Rules</option>
+                    </select>
+                </div>
+
+                <!-- Month Length Selector -->
+                <div class="md:col-span-4">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Days in Calendar Month
+                    </label>
+                    <div class="grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                        <button type="button" onclick="setMonthDays(28)" data-days="28" class="month-btn py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">28 Days</button>
+                        <button type="button" onclick="setMonthDays(29)" data-days="29" class="month-btn py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">29 Days</button>
+                        <button type="button" onclick="setMonthDays(30)" data-days="30" class="month-btn py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition">30 Days</button>
+                        <button type="button" onclick="setMonthDays(31)" data-days="31" class="month-btn py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">31 Days</button>
+                    </div>
+                </div>
+
+                <!-- GST Toggle -->
+                <div class="md:col-span-3 flex items-center justify-between md:justify-end bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+                    <div>
+                        <span class="block text-xs font-semibold text-slate-800">Include 18% GST</span>
+                        <span class="block text-[11px] text-slate-500">On shortfall charges</span>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer ml-3">
+                        <input type="checkbox" id="gstToggle" checked onchange="recalculate()" class="sr-only peer">
+                        <div class="w-10 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-dbs-red"></div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Custom Tier Parameters (Hidden unless Custom selected) -->
+            <div id="customTierBox" class="hidden mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Required MAB (₹)</label>
+                    <input type="number" id="customTargetMab" value="10000" min="0" step="500" oninput="recalculate()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium focus:border-dbs-red focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Shortfall Penalty Rate (%)</label>
+                    <input type="number" id="customPenaltyRate" value="6" min="0" max="100" step="0.5" oninput="recalculate()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium focus:border-dbs-red focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Max Penalty Cap (₹, 0 = none)</label>
+                    <input type="number" id="customPenaltyCap" value="500" min="0" step="50" oninput="recalculate()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium focus:border-dbs-red focus:outline-none">
+                </div>
+            </div>
+        </div>
+
+        <!-- Two-Column Workspace -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- LEFT COLUMN: EOD Balance Entry Workspace (7 cols) -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+
+                <!-- Mode Switcher Header -->
+                <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">End-of-Day (EOD) Balances</h2>
+                        <p class="text-xs text-slate-500">Enter closing balances or work backward from today's live balance</p>
+                    </div>
+
+                    <div class="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 self-start sm:self-auto gap-0.5">
+                        <button type="button" id="tabRangeBtn" onclick="switchInputMode('range')" class="tab-active px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+                            Quick Date-Range
+                        </button>
+                        <button type="button" id="tabGridBtn" onclick="switchInputMode('grid')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+                            Day-by-Day Grid
+                        </button>
+                        <button type="button" id="tabBackwardBtn" onclick="switchInputMode('backward')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-1">
+                            <span>Backward from Balance</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- MODE 1: QUICK DATE-RANGE ENTRY -->
+                <div id="rangeModePanel" class="p-4 sm:p-5">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                    <th class="pb-2.5 pr-2">From Day</th>
+                                    <th class="pb-2.5 px-2">To Day</th>
+                                    <th class="pb-2.5 px-2 text-center">Days</th>
+                                    <th class="pb-2.5 px-2">EOD Balance (₹)</th>
+                                    <th class="pb-2.5 pl-2 text-right">Cumulative</th>
+                                    <th class="pb-2.5 pl-2 w-8"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="rangeTableBody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Rows dynamically rendered -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="addRangeRow()" class="px-3.5 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition flex items-center space-x-1.5">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                                <span>Add Date Range</span>
+                            </button>
+                            <button type="button" onclick="fillRemainingDaysInRange()" class="px-3.5 py-2 text-xs font-semibold text-dbs-red bg-red-50 hover:bg-red-100 rounded-xl transition">
+                                + Fill Remaining Days
+                            </button>
+                        </div>
+                        <span id="rangeCoverageBadge" class="text-xs font-medium text-slate-500">
+                            0 of 30 days covered
+                        </span>
+                    </div>
+
+                    <div class="mt-4 bg-slate-50 rounded-xl p-3 text-xs text-slate-600 flex items-start space-x-2">
+                        <svg class="w-4 h-4 text-slate-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <p>If ranges overlap, later rows override earlier ones for those days. Uncovered days are treated as ₹0 closing balance in full-month MAB.</p>
+                    </div>
+                </div>
+
+                <!-- MODE 2: DAY-BY-DAY 31-DAY GRID -->
+                <div id="gridModePanel" class="hidden p-4 sm:p-5">
+                    <!-- Bulk Fill Toolbar -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4 flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-semibold text-slate-700 mr-1">Quick Fill:</span>
+                        <div class="flex items-center space-x-1 text-xs">
+                            <span class="text-slate-500">Days</span>
+                            <input type="number" id="gridFillStart" value="1" min="1" max="31" class="w-12 rounded-lg border border-slate-300 px-2 py-1 text-center font-medium bg-white">
+                            <span class="text-slate-500">to</span>
+                            <input type="number" id="gridFillEnd" value="30" min="1" max="31" class="w-12 rounded-lg border border-slate-300 px-2 py-1 text-center font-medium bg-white">
+                        </div>
+                        <div class="flex items-center space-x-1 text-xs">
+                            <span class="text-slate-500">₹</span>
+                            <input type="number" id="gridFillAmount" placeholder="10000" min="0" class="w-24 rounded-lg border border-slate-300 px-2.5 py-1 font-medium bg-white">
+                        </div>
+                        <button type="button" onclick="applyGridBulkFill()" class="px-3 py-1 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg transition">
+                            Apply
+                        </button>
+                        <button type="button" onclick="carryForwardGridBalances()" class="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium rounded-lg transition ml-auto" title="Copy each day's balance forward into empty subsequent days">
+                            Carry Forward Empty
+                        </button>
+                    </div>
+
+                    <!-- Responsive Grid of Days -->
+                    <div id="dayGridContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+                        <!-- Day cards dynamically generated -->
+                    </div>
+                    <p class="mt-3 text-[11px] text-slate-500 flex items-center justify-between">
+                        <span>Tip: Type <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">=7000+2000-500</code> or <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">12000-1500</code> and press <strong>Enter</strong>, or click <strong>+ Txns</strong> on any day to log multiple items.</span>
+                    </p>
+                </div>
+
+                <!-- Day-by-Day Algebraic Transaction Drawer Modal -->
+                <div id="dayTxnModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full overflow-hidden">
+                        <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                            <div>
+                                <h3 id="dayTxnModalTitle" class="text-sm font-bold text-slate-900">Day 1 — Algebraic Transactions</h3>
+                                <p class="text-[11px] text-slate-500">Add opening balance &amp; daily credits/debits to compute EOD balance</p>
+                            </div>
+                            <button type="button" onclick="closeDayTxnModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                        <div class="p-4 space-y-3">
+                            <div id="dayTxnItemsList" class="max-h-60 overflow-y-auto space-y-2">
+                                <!-- Dynamic transaction rows -->
+                            </div>
+                            <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                                <button type="button" onclick="addDayTxnRow('credit')" class="px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition">
+                                    + Add Amount (+)
+                                </button>
+                                <button type="button" onclick="addDayTxnRow('debit')" class="px-2.5 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg transition">
+                                    − Subtract Expense (−)
+                                </button>
+                            </div>
+                            <div class="bg-slate-900 text-white rounded-xl p-3 flex items-center justify-between">
+                                <div>
+                                    <span class="block text-[10px] uppercase tracking-wider text-slate-400">Algebraic Sum (EOD Balance)</span>
+                                    <span id="dayTxnFormulaPreview" class="block text-[11px] text-slate-300 font-mono truncate max-w-[200px]">0</span>
+                                </div>
+                                <span id="dayTxnTotalPreview" class="text-base font-extrabold text-amber-300">₹0</span>
+                            </div>
+                            <div class="flex justify-end space-x-2 pt-1">
+                                <button type="button" onclick="closeDayTxnModal()" class="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">Cancel</button>
+                                <button type="button" onclick="applyDayTxnModal()" class="px-4 py-2 text-xs font-semibold text-white bg-dbs-red hover:bg-red-700 rounded-xl transition shadow-sm">Apply to Day</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MODE 3: BACKWARD FROM CURRENT BALANCE (REVERSE EOD) -->
+                <div id="backwardModePanel" class="hidden p-4 sm:p-5">
+                    <!-- Current Day & Live Balance Anchor -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="bwCurrentDay" class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Today's Date (Day of Month)
+                                </label>
+                                <div class="flex items-center space-x-2">
+                                    <span class="text-xs font-medium text-slate-500">Day</span>
+                                    <input type="number" id="bwCurrentDay" value="7" min="1" max="31" oninput="handleBackwardAnchorChange()"
+                                        class="w-20 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900 text-center focus:border-dbs-red focus:outline-none">
+                                    <span class="text-xs text-slate-500">of <span class="month-days-label">30</span></span>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="bwCurrentBalance" class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Current Live Account Balance (₹)
+                                </label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-2.5 text-slate-400 text-sm font-semibold">₹</span>
+                                    <input type="number" id="bwCurrentBalance" value="7000" min="0" step="100" oninput="handleBackwardAnchorChange()"
+                                        class="w-full rounded-xl border border-slate-300 bg-white pl-7 pr-3 py-2 text-sm font-bold text-slate-900 focus:border-dbs-red focus:outline-none">
+                                </div>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-2.5">
+                            Add transactions between Day 1 and Day <span id="bwAnchorDayHint">7</span> below (supports <code class="bg-white px-1 rounded border border-slate-200">=2000+500</code> formulas in Amount). Moving backward in time, <strong>debits/expenses are added back (+)</strong> and <strong>credits/deposits are subtracted (−)</strong> to reconstruct each prior day's EOD closing balance.
+                        </p>
+                    </div>
+
+                    <!-- Transactions List -->
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Transactions Done So Far</h3>
+                            <button type="button" onclick="addBackwardTransaction()" class="px-3 py-1.5 text-xs font-semibold text-dbs-red bg-red-50 hover:bg-red-100 rounded-xl transition flex items-center space-x-1">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                                <span>Add Transaction</span>
+                            </button>
+                        </div>
+
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                        <th class="py-2 px-3">Date (Day)</th>
+                                        <th class="py-2 px-2">Type</th>
+                                        <th class="py-2 px-2">Amount (₹)</th>
+                                        <th class="py-2 px-2">Note (Optional)</th>
+                                        <th class="py-2 px-2 w-8"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bwTransactionsBody" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Transaction rows injected by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Reconstructed EOD Ledger Preview -->
+                    <div class="bg-slate-900 text-white rounded-xl p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-300">Reconstructed EOD Closing Balances</h4>
+                                <p class="text-[11px] text-slate-400">Automatically synced with your MAB projection &amp; Catch-Up Advisor</p>
+                            </div>
+                            <button type="button" onclick="pushBackwardToGrid()" class="px-3 py-1.5 text-xs font-semibold bg-white/10 hover:bg-white/20 text-white rounded-lg transition">
+                                Edit in Day Grid &rarr;
+                            </button>
+                        </div>
+
+                        <div class="max-h-56 overflow-y-auto rounded-lg border border-slate-700/80">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead class="bg-slate-800 text-slate-300 sticky top-0">
+                                    <tr>
+                                        <th class="py-2 px-3">Day</th>
+                                        <th class="py-2 px-3">Net Activity That Day</th>
+                                        <th class="py-2 px-3 text-right">Reconstructed EOD Balance</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bwReconstructedBody" class="divide-y divide-slate-800 font-mono">
+                                    <!-- Reconstructed daily EOD rows injected by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: LIVE MAB & PENALTY RESULTS (5 cols) -->
+            <div class="lg:col-span-5 space-y-6">
+
+                <!-- Primary Result Card -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">MAB Calculation Summary</span>
+                        <span id="daysCountBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">30-Day Month</span>
+                    </div>
+
+                    <!-- Status Banner -->
+                    <div id="statusBanner" class="rounded-xl p-3.5 mb-5 flex items-center justify-between border">
+                        <div class="flex items-center space-x-2.5">
+                            <span id="statusDot" class="w-2.5 h-2.5 rounded-full"></span>
+                            <span id="statusTitle" class="text-sm font-bold">MAB Maintained</span>
+                        </div>
+                        <span id="statusSub" class="text-xs font-semibold px-2 py-0.5 rounded-md">No Penalty</span>
+                    </div>
+
+                    <!-- Big Metric Pair -->
+                    <div class="grid grid-cols-2 gap-4 mb-5">
+                        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-100">
+                            <span class="block text-xs text-slate-500 mb-1">Full-Month MAB</span>
+                            <span id="fullMonthMabDisplay" class="text-xl sm:text-2xl font-extrabold text-slate-900">₹0</span>
+                            <span id="elapsedMabSubtext" class="block text-[11px] text-slate-500 mt-1">Sum: ₹0 &divide; 30d</span>
+                        </div>
+                        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-100">
+                            <span class="block text-xs text-slate-500 mb-1">Required MAB</span>
+                            <span id="targetMabDisplay" class="text-xl sm:text-2xl font-extrabold text-slate-900">₹10,000</span>
+                            <span id="cumulativeBalanceSubtext" class="block text-[11px] text-slate-500 mt-1">Target Sum: ₹3,00,000</span>
+                        </div>
+                    </div>
+
+                    <!-- Shortfall & Penalty Breakdown -->
+                    <div class="space-y-2.5 text-sm border-t border-slate-100 pt-4">
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-600">MAB Shortfall</span>
+                            <span id="shortfallDisplay" class="font-semibold text-slate-900">₹0</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-600">Base Penalty (<span id="penaltyRuleLabel">6%, max ₹500</span>)</span>
+                            <span id="basePenaltyDisplay" class="font-semibold text-slate-900">₹0.00</span>
+                        </div>
+                        <div id="gstRow" class="flex justify-between items-center">
+                            <span class="text-slate-600">GST (18%)</span>
+                            <span id="gstAmountDisplay" class="font-semibold text-slate-900">₹0.00</span>
+                        </div>
+                        <div class="flex justify-between items-center pt-2.5 border-t border-slate-200">
+                            <span class="font-bold text-slate-900">Estimated Total Charge</span>
+                            <span id="totalChargeDisplay" class="text-xl font-extrabold text-dbs-red">₹0.00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mid-Month Catch-Up Advisor Card -->
+                <div id="catchUpCard" class="hidden bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl shadow-sm p-5">
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <div class="flex items-center space-x-2">
+                            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-amber-400 text-slate-950 rounded-md">Mid-Month Catch-Up</span>
+                            <h3 class="text-sm font-bold">Avoid Shortfall Penalty</h3>
+                        </div>
+                    </div>
+                    <p id="catchUpDescription" class="text-xs text-slate-300 leading-relaxed mb-3">
+                        You have entered balances for 10 days. To reach ₹10,000 MAB by month-end, maintain at least:
+                    </p>
+                    <div class="bg-white/10 rounded-xl p-3 flex items-center justify-between">
+                        <div>
+                            <span class="block text-[11px] text-slate-300">Required EOD Balance</span>
+                            <span id="catchUpRequiredDaily" class="text-lg font-extrabold text-amber-300">₹0 / day</span>
+                        </div>
+                        <div class="text-right">
+                            <span id="catchUpRemainingDays" class="block text-xs font-semibold text-white">for 20 days</span>
+                            <button type="button" onclick="autoFillCatchUp()" class="mt-1 text-[11px] font-semibold text-amber-300 hover:text-amber-200 underline">
+                                Auto-fill remaining days
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Daily Balance Visualization Card -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">Daily EOD Balance vs. Target</h3>
+                            <p class="text-xs text-slate-500">Dashed line shows required MAB threshold</p>
+                        </div>
+                        <div class="flex items-center space-x-3 text-[11px] font-medium">
+                            <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 mr-1"></span>&ge; Target</span>
+                            <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-xs bg-rose-500 mr-1"></span>&lt; Target</span>
+                        </div>
+                    </div>
+
+                    <!-- Responsive SVG Bar Chart -->
+                    <div class="w-full overflow-hidden">
+                        <svg id="mabChartSvg" class="w-full h-48 block" viewBox="0 0 420 180" preserveAspectRatio="xMidYMid meet"></svg>
+                    </div>
+                    <div class="flex justify-between text-[11px] text-slate-400 mt-1 px-1">
+                        <span>Day 1</span>
+                        <span id="chartMidDayLabel">Day 15</span>
+                        <span id="chartEndDayLabel">Day 30</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer Note -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <p>Formula: <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">MAB = Sum of EOD Balances &divide; Days in Month</code></p>
+            <p>For educational &amp; estimation purposes. Verify exact tier schedule with DBS Bank India.</p>
+        </div>
+    </footer>
+
+    <script>
+        // =========================================================================
+        // STATE, STORAGE KEYS & CONFIGURATION
+        // =========================================================================
+        const STORAGE_ACTIVE_KEY = 'digibank_mab_active_v1';
+        const STORAGE_SNAPSHOTS_KEY = 'digibank_mab_snapshots_v1';
+
+        const TIERS = {
+            growth_one: { name: 'Growth One', mab: 5000, rate: 6, cap: 250 },
+            standard:   { name: 'Standard digiSavings / Growth', mab: 10000, rate: 6, cap: 500 },
+            growth_plus:{ name: 'Growth Plus', mab: 25000, rate: 4, cap: 500 },
+            growth_max: { name: 'Growth Max', mab: 100000, rate: 4, cap: 500 },
+            custom:     { name: 'Custom Tier', mab: 10000, rate: 6, cap: 500 }
+        };
+
+        let monthDays = 30;
+        let currentMode = 'range'; // 'range' | 'grid' | 'backward'
+        let clearConfirmTimer = null;
+        let clearConfirmArmed = false;
+
+        // Master array of daily balances (index 0 = Day 1, ..., index 30 = Day 31)
+        let dailyBalances = new Array(31).fill(null);
+
+        // Date-Range rows used in Range Mode
+        let rangeRows = [];
+
+        // State for Mode 3: Backward from Current Balance
+        let backwardState = {
+            currentDay: 7,
+            currentBalance: 7000,
+            transactions: [
+                { day: 7, type: 'debit', amount: 2000, note: 'UPI Transfer' },
+                { day: 7, type: 'debit', amount: 500, note: 'Merchant Payment' }
+            ]
+        };
+
+        // =========================================================================
+        // FORMATTING & UI HELPERS
+        // =========================================================================
+        function evaluateAlgebraicExpression(rawInput) {
+            if (rawInput === null || rawInput === undefined) return null;
+            let str = String(rawInput).trim();
+            if (str === '') return null;
+
+            // Strip leading '=' (Google Sheets / Excel style) and commas/currency symbols
+            if (str.startsWith('=')) {
+                str = str.slice(1).trim();
+            }
+            str = str.replace(/[₹,\s]/g, '');
+            if (str === '') return null;
+
+            // Allow only numbers, decimal points, +, -, *, /, and parentheses
+            if (!/^[0-9+\-*/().]+$/.test(str)) {
+                return NaN;
+            }
+
+            // Tokenize into numbers, operators, and parentheses (safe recursive descent parser, no eval)
+            const tokens = [];
+            let i = 0;
+            while (i < str.length) {
+                const ch = str[i];
+                if (/[0-9.]/.test(ch)) {
+                    let numStr = '';
+                    let dotCount = 0;
+                    while (i < str.length && /[0-9.]/.test(str[i])) {
+                        if (str[i] === '.') dotCount++;
+                        numStr += str[i++];
+                    }
+                    if (dotCount > 1 || numStr === '.') return NaN;
+                    tokens.push({ type: 'num', value: parseFloat(numStr) });
+                } else if ('+-*/()'.includes(ch)) {
+                    tokens.push({ type: 'op', value: ch });
+                    i++;
+                } else {
+                    return NaN;
+                }
+            }
+
+            let pos = 0;
+            function parseExpr() {
+                let left = parseTerm();
+                if (isNaN(left)) return NaN;
+                while (pos < tokens.length && (tokens[pos].value === '+' || tokens[pos].value === '-')) {
+                    const op = tokens[pos++].value;
+                    const right = parseTerm();
+                    if (isNaN(right)) return NaN;
+                    left = op === '+' ? left + right : left - right;
+                }
+                return left;
+            }
+
+            function parseTerm() {
+                let left = parseFactor();
+                if (isNaN(left)) return NaN;
+                while (pos < tokens.length && (tokens[pos].value === '*' || tokens[pos].value === '/')) {
+                    const op = tokens[pos++].value;
+                    const right = parseFactor();
+                    if (isNaN(right)) return NaN;
+                    if (op === '/' && right === 0) return NaN;
+                    left = op === '*' ? left * right : left / right;
+                }
+                return left;
+            }
+
+            function parseFactor() {
+                if (pos >= tokens.length) return NaN;
+                const tok = tokens[pos];
+                if (tok.value === '+') {
+                    pos++;
+                    return parseFactor();
+                }
+                if (tok.value === '-') {
+                    pos++;
+                    const val = parseFactor();
+                    return isNaN(val) ? NaN : -val;
+                }
+                if (tok.value === '(') {
+                    pos++;
+                    const val = parseExpr();
+                    if (pos >= tokens.length || tokens[pos].value !== ')') return NaN;
+                    pos++;
+                    return val;
+                }
+                if (tok.type === 'num') {
+                    pos++;
+                    return tok.value;
+                }
+                return NaN;
+            }
+
+            const result = parseExpr();
+            if (pos !== tokens.length || !isFinite(result)) return NaN;
+            return Math.round(result * 100) / 100;
+        }
+
+        function formatINR(amount, decimals = 0) {
+            if (isNaN(amount) || amount === null) return '₹0';
+            return Number(amount).toLocaleString('en-IN', {
+                style: 'currency',
+                currency: 'INR',
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            });
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const colors = type === 'error'
+                ? 'bg-rose-900 text-white border-rose-700'
+                : 'bg-slate-900 text-white border-slate-700';
+            toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg border text-xs font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${colors}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // =========================================================================
+        // TIER & MONTH CONFIGURATION HANDLERS
+        // =========================================================================
+        function getActiveTierRules() {
+            const selected = document.getElementById('tierSelect')?.value || 'standard';
+            if (selected === 'custom') {
+                const mab = Math.max(0, parseFloat(document.getElementById('customTargetMab')?.value) || 0);
+                const rate = Math.max(0, parseFloat(document.getElementById('customPenaltyRate')?.value) || 0);
+                const cap = Math.max(0, parseFloat(document.getElementById('customPenaltyCap')?.value) || 0);
+                return { name: 'Custom Tier', mab, rate, cap };
+            }
+            return TIERS[selected] || TIERS.standard;
+        }
+
+        function handleTierChange() {
+            const selected = document.getElementById('tierSelect').value;
+            const customBox = document.getElementById('customTierBox');
+            if (selected === 'custom') {
+                customBox.classList.remove('hidden');
+            } else {
+                customBox.classList.add('hidden');
+            }
+            recalculate();
+        }
+
+        function setMonthDays(days) {
+            monthDays = days;
+
+            // Update button active styles
+            document.querySelectorAll('.month-btn').forEach(btn => {
+                const d = parseInt(btn.dataset.days, 10);
+                if (d === days) {
+                    btn.className = 'month-btn py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition';
+                } else {
+                    btn.className = 'month-btn py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+                }
+            });
+
+            document.getElementById('daysCountBadge').textContent = `${days}-Day Month`;
+            document.getElementById('chartMidDayLabel').textContent = `Day ${Math.floor(days / 2)}`;
+            document.getElementById('chartEndDayLabel').textContent = `Day ${days}`;
+            document.getElementById('gridFillEnd').value = days;
+            document.getElementById('gridFillEnd').max = days;
+            document.getElementById('gridFillStart').max = days;
+
+            // Clamp backward mode anchor day & labels
+            document.querySelectorAll('.month-days-label').forEach(el => el.textContent = days);
+            const bwDayInput = document.getElementById('bwCurrentDay');
+            if (bwDayInput) {
+                bwDayInput.max = days;
+                if (backwardState.currentDay > days) {
+                    backwardState.currentDay = days;
+                    bwDayInput.value = days;
+                }
+            }
+
+            // Clamp range rows to new monthDays
+            rangeRows.forEach(r => {
+                if (r.start > days) r.start = days;
+                if (r.end > days) r.end = days;
+            });
+
+            if (currentMode === 'range') {
+                syncRangesToDailyBalances();
+                renderRangeTable();
+            } else if (currentMode === 'grid') {
+                renderDayGrid();
+            } else if (currentMode === 'backward') {
+                syncBackwardToDailyBalances();
+                renderBackwardTransactions();
+            }
+            recalculate();
+        }
+
+        function switchInputMode(mode) {
+            currentMode = mode;
+            const rangeBtn = document.getElementById('tabRangeBtn');
+            const gridBtn = document.getElementById('tabGridBtn');
+            const backwardBtn = document.getElementById('tabBackwardBtn');
+
+            const rangePanel = document.getElementById('rangeModePanel');
+            const gridPanel = document.getElementById('gridModePanel');
+            const backwardPanel = document.getElementById('backwardModePanel');
+
+            const inactiveTabClass = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+            const activeTabClass = 'tab-active px-3 py-1.5 rounded-lg text-xs font-semibold transition';
+
+            rangeBtn.className = mode === 'range' ? activeTabClass : inactiveTabClass;
+            gridBtn.className = mode === 'grid' ? activeTabClass : inactiveTabClass;
+            backwardBtn.className = (mode === 'backward' ? activeTabClass : inactiveTabClass) + ' flex items-center space-x-1';
+
+            rangePanel.classList.toggle('hidden', mode !== 'range');
+            gridPanel.classList.toggle('hidden', mode !== 'grid');
+            backwardPanel.classList.toggle('hidden', mode !== 'backward');
+
+            if (mode === 'grid') {
+                renderDayGrid();
+            } else if (mode === 'range') {
+                compressDailyBalancesToRanges();
+                renderRangeTable();
+            } else if (mode === 'backward') {
+                document.getElementById('bwCurrentDay').value = backwardState.currentDay;
+                document.getElementById('bwCurrentBalance').value = backwardState.currentBalance;
+                syncBackwardToDailyBalances();
+                renderBackwardTransactions();
+            }
+            recalculate();
+        }
+
+        // =========================================================================
+        // MODE 1: QUICK DATE-RANGE LOGIC
+        // =========================================================================
+        function syncRangesToDailyBalances() {
+            dailyBalances.fill(null);
+            rangeRows.forEach(row => {
+                const start = Math.max(1, Math.min(monthDays, parseInt(row.start, 10) || 1));
+                const end = Math.max(start, Math.min(monthDays, parseInt(row.end, 10) || start));
+                const bal = parseFloat(row.balance);
+                if (!isNaN(bal) && bal >= 0) {
+                    for (let d = start; d <= end; d++) {
+                        dailyBalances[d - 1] = bal;
+                    }
+                }
+            });
+        }
+
+        function compressDailyBalancesToRanges() {
+            const compressed = [];
+            let i = 0;
+            while (i < monthDays) {
+                const val = dailyBalances[i];
+                if (val === null) {
+                    i++;
+                    continue;
+                }
+                let j = i;
+                while (j + 1 < monthDays && dailyBalances[j + 1] === val) {
+                    j++;
+                }
+                compressed.push({ start: i + 1, end: j + 1, balance: val });
+                i = j + 1;
+            }
+            rangeRows = compressed;
+        }
+
+        function renderRangeTable() {
+            const tbody = document.getElementById('rangeTableBody');
+            tbody.innerHTML = '';
+
+            if (rangeRows.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-8 text-center text-xs text-slate-400">
+                            No date ranges added yet. Click <strong class="text-slate-600">+ Add Date Range</strong> or <strong class="text-slate-600">Sample</strong> above.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                rangeRows.forEach((row, idx) => {
+                    const start = Math.max(1, Math.min(monthDays, parseInt(row.start, 10) || 1));
+                    const end = Math.max(start, Math.min(monthDays, parseInt(row.end, 10) || start));
+                    const daysCount = end - start + 1;
+                    const bal = parseFloat(row.balance) || 0;
+                    const rowSum = daysCount * bal;
+
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/80 transition';
+                    tr.innerHTML = `
+                        <td class="py-2.5 pr-2">
+                            <input type="number" min="1" max="${monthDays}" value="${start}"
+                                onchange="updateRangeRow(${idx}, 'start', this.value)"
+                                class="w-16 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-medium text-slate-900 focus:border-dbs-red focus:outline-none">
+                        </td>
+                        <td class="py-2.5 px-2">
+                            <input type="number" min="1" max="${monthDays}" value="${end}"
+                                onchange="updateRangeRow(${idx}, 'end', this.value)"
+                                class="w-16 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-medium text-slate-900 focus:border-dbs-red focus:outline-none">
+                        </td>
+                        <td class="py-2.5 px-2 text-center">
+                            <span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-xs font-semibold text-slate-700">${daysCount}d</span>
+                        </td>
+                        <td class="py-2.5 px-2">
+                            <div class="relative">
+                                <span class="absolute left-3 top-2 text-slate-400 text-sm">₹</span>
+                                <input type="number" min="0" step="100" value="${row.balance}"
+                                    oninput="updateRangeRow(${idx}, 'balance', this.value)"
+                                    class="w-32 sm:w-36 rounded-lg border border-slate-300 pl-7 pr-2.5 py-1.5 text-sm font-semibold text-slate-900 focus:border-dbs-red focus:outline-none">
+                            </div>
+                        </td>
+                        <td class="py-2.5 pl-2 text-right font-medium text-slate-700 whitespace-nowrap">
+                            ${formatINR(rowSum)}
+                        </td>
+                        <td class="py-2.5 pl-2 text-right">
+                            <button type="button" onclick="removeRangeRow(${idx})" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition" title="Remove row">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            // Update coverage count
+            let covered = 0;
+            for (let d = 0; d < monthDays; d++) {
+                if (dailyBalances[d] !== null) covered++;
+            }
+            const badge = document.getElementById('rangeCoverageBadge');
+            badge.textContent = `${covered} of ${monthDays} days covered`;
+            badge.className = covered === monthDays
+                ? 'text-xs font-semibold text-emerald-600'
+                : 'text-xs font-medium text-amber-600';
+        }
+
+        function updateRangeRow(index, field, rawValue) {
+            if (!rangeRows[index]) return;
+            if (field === 'balance') {
+                const val = parseFloat(rawValue);
+                rangeRows[index].balance = isNaN(val) ? 0 : Math.max(0, val);
+                syncRangesToDailyBalances();
+                const tbody = document.getElementById('rangeTableBody');
+                const tr = tbody.children[index];
+                if (tr) {
+                    const daysCount = rangeRows[index].end - rangeRows[index].start + 1;
+                    tr.children[4].textContent = formatINR(daysCount * rangeRows[index].balance);
+                }
+                recalculate();
+                return;
+            }
+
+            let num = parseInt(rawValue, 10) || 1;
+            num = Math.max(1, Math.min(monthDays, num));
+            rangeRows[index][field] = num;
+            if (rangeRows[index].end < rangeRows[index].start) {
+                rangeRows[index].end = rangeRows[index].start;
+            }
+            syncRangesToDailyBalances();
+            renderRangeTable();
+            recalculate();
+        }
+
+        function addRangeRow() {
+            let nextStart = 1;
+            if (rangeRows.length > 0) {
+                const lastEnd = rangeRows[rangeRows.length - 1].end;
+                nextStart = Math.min(monthDays, lastEnd + 1);
+            }
+            rangeRows.push({
+                start: nextStart,
+                end: monthDays,
+                balance: getActiveTierRules().mab
+            });
+            syncRangesToDailyBalances();
+            renderRangeTable();
+            recalculate();
+        }
+
+        function fillRemainingDaysInRange() {
+            let firstUncovered = -1;
+            for (let d = 0; d < monthDays; d++) {
+                if (dailyBalances[d] === null) {
+                    firstUncovered = d + 1;
+                    break;
+                }
+            }
+            if (firstUncovered === -1) {
+                showToast('All days in the month are already covered!');
+                return;
+            }
+            let lastUncovered = firstUncovered;
+            while (lastUncovered + 1 <= monthDays && dailyBalances[lastUncovered] === null) {
+                lastUncovered++;
+            }
+
+            const catchUpCard = document.getElementById('catchUpCard');
+            const suggestedBal = !catchUpCard.classList.contains('hidden') && catchUpCard.dataset.requiredDaily
+                ? parseFloat(catchUpCard.dataset.requiredDaily)
+                : getActiveTierRules().mab;
+
+            rangeRows.push({
+                start: firstUncovered,
+                end: lastUncovered,
+                balance: suggestedBal
+            });
+            syncRangesToDailyBalances();
+            renderRangeTable();
+            recalculate();
+            showToast(`Added Days ${firstUncovered}–${lastUncovered} at ${formatINR(suggestedBal)}/day.`);
+        }
+
+        function removeRangeRow(index) {
+            rangeRows.splice(index, 1);
+            syncRangesToDailyBalances();
+            renderRangeTable();
+            recalculate();
+        }
+
+        // =========================================================================
+        // MODE 2: DAY-BY-DAY GRID LOGIC
+        // =========================================================================
+        let dayTxnLogs = {}; // Optional per-day itemized transactions: { [dayNumber]: [{ sign: '+'|'-', amount: number, note: string }] }
+        let activeModalDay = 1;
+        let modalTempTxns = [];
+
+        function renderDayGrid() {
+            const container = document.getElementById('dayGridContainer');
+            container.innerHTML = '';
+            const tierMab = getActiveTierRules().mab;
+
+            for (let d = 1; d <= monthDays; d++) {
+                const val = dailyBalances[d - 1];
+                const hasVal = val !== null;
+                const meetsTarget = hasVal && val >= tierMab;
+                const txnCount = Array.isArray(dayTxnLogs[d]) ? dayTxnLogs[d].length : 0;
+
+                let borderClass = 'border-slate-200 bg-white';
+                if (hasVal) {
+                    borderClass = meetsTarget
+                        ? 'border-emerald-200 bg-emerald-50/40'
+                        : 'border-rose-200 bg-rose-50/40';
+                }
+
+                const card = document.createElement('div');
+                card.className = `rounded-xl border p-2.5 transition ${borderClass}`;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center space-x-1">
+                            <span class="text-[11px] font-bold text-slate-600">Day ${d}</span>
+                            ${hasVal ? `<span class="w-1.5 h-1.5 rounded-full ${meetsTarget ? 'bg-emerald-500' : 'bg-rose-500'}"></span>` : ''}
+                        </div>
+                        <button type="button" onclick="openDayTxnModal(${d})"
+                            class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${txnCount > 0 ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'} transition"
+                            title="Add multiple transactions for Day ${d}">
+                            ${txnCount > 0 ? `${txnCount} txns` : '+ Txns'}
+                        </button>
+                    </div>
+                    <div class="relative">
+                        <span class="absolute left-2 top-1.5 text-slate-400 text-xs">₹</span>
+                        <input type="text" inputmode="text" placeholder="0 or =a+b" value="${hasVal ? val : ''}"
+                            oninput="previewSingleDayInput(${d}, this.value)"
+                            onblur="commitSingleDayInput(${d}, this)"
+                            onkeydown="handleFormulaKeydown(event, this)"
+                            class="w-full rounded-lg border border-slate-300 bg-white pl-5 pr-1.5 py-1 text-xs font-semibold text-slate-900 focus:border-dbs-red focus:outline-none">
+                    </div>
+                `;
+                container.appendChild(card);
+            }
+        }
+
+        function handleFormulaKeydown(event, inputEl) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                inputEl.blur();
+            }
+        }
+
+        function previewSingleDayInput(dayNumber, rawVal) {
+            const evaluated = evaluateAlgebraicExpression(rawVal);
+            if (evaluated === null) {
+                dailyBalances[dayNumber - 1] = null;
+                recalculate();
+            } else if (!isNaN(evaluated)) {
+                dailyBalances[dayNumber - 1] = Math.max(0, evaluated);
+                recalculate();
+            }
+        }
+
+        function commitSingleDayInput(dayNumber, inputEl) {
+            const rawVal = inputEl.value;
+            const evaluated = evaluateAlgebraicExpression(rawVal);
+            if (evaluated === null) {
+                dailyBalances[dayNumber - 1] = null;
+                inputEl.value = '';
+            } else if (isNaN(evaluated)) {
+                showToast('Invalid math expression. Use numbers like =7000+2000-500', 'error');
+                const prev = dailyBalances[dayNumber - 1];
+                inputEl.value = prev !== null ? prev : '';
+            } else {
+                const clamped = Math.max(0, evaluated);
+                dailyBalances[dayNumber - 1] = clamped;
+                inputEl.value = clamped;
+            }
+            renderDayGrid();
+            recalculate();
+        }
+
+        function openDayTxnModal(dayNumber) {
+            activeModalDay = dayNumber;
+            document.getElementById('dayTxnModalTitle').textContent = `Day ${dayNumber} — Algebraic Transactions`;
+
+            if (Array.isArray(dayTxnLogs[dayNumber]) && dayTxnLogs[dayNumber].length > 0) {
+                modalTempTxns = JSON.parse(JSON.stringify(dayTxnLogs[dayNumber]));
+            } else if (dailyBalances[dayNumber - 1] !== null && dailyBalances[dayNumber - 1] > 0) {
+                modalTempTxns = [{ sign: '+', amount: dailyBalances[dayNumber - 1], note: 'Opening / Base Balance' }];
+            } else {
+                modalTempTxns = [{ sign: '+', amount: '', note: '' }];
+            }
+
+            renderDayTxnModalRows();
+            document.getElementById('dayTxnModal').classList.remove('hidden');
+        }
+
+        function closeDayTxnModal() {
+            document.getElementById('dayTxnModal').classList.add('hidden');
+        }
+
+        function renderDayTxnModalRows() {
+            const list = document.getElementById('dayTxnItemsList');
+            list.innerHTML = '';
+
+            modalTempTxns.forEach((item, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center space-x-1.5';
+                row.innerHTML = `
+                    <select onchange="updateDayTxnRow(${idx}, 'sign', this.value)"
+                        class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold ${item.sign === '+' ? 'text-emerald-700 bg-emerald-50' : 'text-rose-700 bg-rose-50'} focus:outline-none">
+                        <option value="+" ${item.sign === '+' ? 'selected' : ''}>+ Add</option>
+                        <option value="-" ${item.sign === '-' ? 'selected' : ''}>− Sub</option>
+                    </select>
+                    <div class="relative w-28 shrink-0">
+                        <span class="absolute left-2.5 top-1.5 text-slate-400 text-xs">₹</span>
+                        <input type="text" placeholder="0" value="${item.amount}"
+                            oninput="updateDayTxnRow(${idx}, 'amount', this.value)"
+                            onblur="finalizeDayTxnAmount(${idx}, this)"
+                            onkeydown="handleFormulaKeydown(event, this)"
+                            class="w-full rounded-lg border border-slate-300 pl-6 pr-2 py-1.5 text-xs font-semibold text-slate-900 focus:border-dbs-red focus:outline-none">
+                    </div>
+                    <input type="text" placeholder="Note (optional)" value="${escapeHtml(item.note || '')}"
+                        oninput="updateDayTxnRow(${idx}, 'note', this.value)"
+                        class="flex-1 min-w-0 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-700 focus:border-dbs-red focus:outline-none">
+                    <button type="button" onclick="removeDayTxnRow(${idx})" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                `;
+                list.appendChild(row);
+            });
+
+            updateDayTxnPreview();
+        }
+
+        function addDayTxnRow(type) {
+            modalTempTxns.push({ sign: type === 'debit' ? '-' : '+', amount: '', note: '' });
+            renderDayTxnModalRows();
+        }
+
+        function removeDayTxnRow(idx) {
+            modalTempTxns.splice(idx, 1);
+            if (modalTempTxns.length === 0) {
+                modalTempTxns.push({ sign: '+', amount: '', note: '' });
+            }
+            renderDayTxnModalRows();
+        }
+
+        function updateDayTxnRow(idx, field, val) {
+            if (!modalTempTxns[idx]) return;
+            modalTempTxns[idx][field] = val;
+            updateDayTxnPreview();
+        }
+
+        function finalizeDayTxnAmount(idx, inputEl) {
+            const evalVal = evaluateAlgebraicExpression(inputEl.value);
+            if (evalVal !== null && !isNaN(evalVal)) {
+                modalTempTxns[idx].amount = Math.abs(evalVal);
+                inputEl.value = Math.abs(evalVal);
+                updateDayTxnPreview();
+            }
+        }
+
+        function updateDayTxnPreview() {
+            let total = 0;
+            const parts = [];
+            modalTempTxns.forEach(item => {
+                const evalVal = evaluateAlgebraicExpression(item.amount);
+                const num = (evalVal !== null && !isNaN(evalVal)) ? Math.abs(evalVal) : 0;
+                if (num > 0) {
+                    if (item.sign === '-') {
+                        total -= num;
+                        parts.push(`-${num}`);
+                    } else {
+                        total += num;
+                        parts.push(parts.length === 0 ? `${num}` : `+${num}`);
+                    }
+                }
+            });
+            const clamped = Math.max(0, Math.round(total * 100) / 100);
+            document.getElementById('dayTxnTotalPreview').textContent = formatINR(clamped, clamped % 1 !== 0 ? 2 : 0);
+            document.getElementById('dayTxnFormulaPreview').textContent = parts.length > 0 ? `=${parts.join('')}` : '0';
+        }
+
+        function applyDayTxnModal() {
+            let total = 0;
+            const cleaned = [];
+            modalTempTxns.forEach(item => {
+                const evalVal = evaluateAlgebraicExpression(item.amount);
+                const num = (evalVal !== null && !isNaN(evalVal)) ? Math.abs(evalVal) : 0;
+                if (num > 0) {
+                    total += item.sign === '-' ? -num : num;
+                    cleaned.push({ sign: item.sign, amount: num, note: item.note || '' });
+                }
+            });
+
+            if (cleaned.length > 0) {
+                dayTxnLogs[activeModalDay] = cleaned;
+                dailyBalances[activeModalDay - 1] = Math.max(0, Math.round(total * 100) / 100);
+            } else {
+                delete dayTxnLogs[activeModalDay];
+                dailyBalances[activeModalDay - 1] = null;
+            }
+
+            closeDayTxnModal();
+            renderDayGrid();
+            recalculate();
+            showToast(`Updated Day ${activeModalDay} EOD balance to ${formatINR(dailyBalances[activeModalDay - 1] || 0)}`);
+        }
+
+        function applyGridBulkFill() {
+            let start = parseInt(document.getElementById('gridFillStart').value, 10) || 1;
+            let end = parseInt(document.getElementById('gridFillEnd').value, 10) || monthDays;
+            const amount = parseFloat(document.getElementById('gridFillAmount').value);
+
+            start = Math.max(1, Math.min(monthDays, start));
+            end = Math.max(start, Math.min(monthDays, end));
+
+            if (isNaN(amount) || amount < 0) {
+                showToast('Enter a valid balance amount to fill.', 'error');
+                return;
+            }
+
+            for (let d = start; d <= end; d++) {
+                dailyBalances[d - 1] = amount;
+            }
+            renderDayGrid();
+            recalculate();
+            showToast(`Set Days ${start}–${end} to ${formatINR(amount)}.`);
+        }
+
+        function carryForwardGridBalances() {
+            let lastKnown = null;
+            let filledCount = 0;
+            for (let d = 0; d < monthDays; d++) {
+                if (dailyBalances[d] !== null) {
+                    lastKnown = dailyBalances[d];
+                } else if (lastKnown !== null) {
+                    dailyBalances[d] = lastKnown;
+                    filledCount++;
+                }
+            }
+            renderDayGrid();
+            recalculate();
+            showToast(filledCount > 0 ? `Carried balances forward across ${filledCount} empty days.` : 'No empty days after an entered balance.');
+        }
+
+        // =========================================================================
+        // MODE 3: BACKWARD FROM CURRENT BALANCE (REVERSE EOD CALCULATOR)
+        // =========================================================================
+        function computeBackwardEodBalances() {
+            const currentDay = Math.max(1, Math.min(monthDays, parseInt(backwardState.currentDay, 10) || 1));
+            const currentBal = Math.max(0, parseFloat(backwardState.currentBalance) || 0);
+
+            const netDeltaByDay = new Array(monthDays + 1).fill(0);
+            backwardState.transactions.forEach(tx => {
+                const d = Math.max(1, Math.min(currentDay, parseInt(tx.day, 10) || 1));
+                const amt = Math.max(0, parseFloat(tx.amount) || 0);
+                if (tx.type === 'debit') {
+                    netDeltaByDay[d] -= amt;
+                } else {
+                    netDeltaByDay[d] += amt;
+                }
+            });
+
+            const eodByDay = new Array(currentDay + 1).fill(0);
+            eodByDay[currentDay] = currentBal;
+
+            for (let d = currentDay; d >= 2; d--) {
+                eodByDay[d - 1] = Math.max(0, eodByDay[d] - netDeltaByDay[d]);
+            }
+
+            return { currentDay, eodByDay, netDeltaByDay };
+        }
+
+        function syncBackwardToDailyBalances() {
+            const { currentDay, eodByDay } = computeBackwardEodBalances();
+            dailyBalances.fill(null);
+            for (let d = 1; d <= currentDay; d++) {
+                dailyBalances[d - 1] = eodByDay[d];
+            }
+            renderReconstructedLedger(currentDay, eodByDay);
+        }
+
+        function renderReconstructedLedger(currentDay, eodByDay) {
+            const tbody = document.getElementById('bwReconstructedBody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            const txCountByDay = new Array(currentDay + 1).fill(0);
+            const netByDay = new Array(currentDay + 1).fill(0);
+            backwardState.transactions.forEach(tx => {
+                const d = Math.max(1, Math.min(currentDay, parseInt(tx.day, 10) || 1));
+                const amt = Math.max(0, parseFloat(tx.amount) || 0);
+                txCountByDay[d]++;
+                netByDay[d] += (tx.type === 'debit' ? -amt : amt);
+            });
+
+            for (let d = currentDay; d >= 1; d--) {
+                const isToday = d === currentDay;
+                const net = netByDay[d];
+                let activityLabel = '<span class="text-slate-500">No transactions</span>';
+                if (txCountByDay[d] > 0) {
+                    const sign = net >= 0 ? '+' : '-';
+                    const colorClass = net >= 0 ? 'text-emerald-400' : 'text-rose-400';
+                    activityLabel = `<span class="${colorClass}">${sign}${formatINR(Math.abs(net))}</span> <span class="text-slate-400">(${txCountByDay[d]} txn)</span>`;
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = isToday ? 'bg-slate-800/70' : 'hover:bg-slate-800/40';
+                tr.innerHTML = `
+                    <td class="py-2 px-3 font-sans font-semibold text-slate-200">
+                        Day ${d} ${isToday ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300">Current</span>' : ''}
+                    </td>
+                    <td class="py-2 px-3 font-sans">${activityLabel}</td>
+                    <td class="py-2 px-3 text-right font-bold text-white">${formatINR(eodByDay[d])}</td>
+                `;
+                tbody.appendChild(tr);
+            }
+        }
+
+        function renderBackwardTransactions() {
+            const tbody = document.getElementById('bwTransactionsBody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            const maxDay = backwardState.currentDay;
+            document.getElementById('bwAnchorDayHint').textContent = maxDay;
+
+            if (backwardState.transactions.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-5 text-center text-xs text-slate-400">
+                            No transactions listed. Days 1 to ${maxDay} will assume the same ${formatINR(backwardState.currentBalance)} balance.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            backwardState.transactions.forEach((tx, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/80 transition';
+                tr.innerHTML = `
+                    <td class="py-2 px-3">
+                        <div class="flex items-center space-x-1">
+                            <span class="text-xs text-slate-400">Day</span>
+                            <input type="number" min="1" max="${maxDay}" value="${tx.day}"
+                                onchange="updateBackwardTransaction(${idx}, 'day', this.value)"
+                                class="w-14 rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-900 text-center focus:border-dbs-red focus:outline-none">
+                        </div>
+                    </td>
+                    <td class="py-2 px-2">
+                        <select onchange="updateBackwardTransaction(${idx}, 'type', this.value)"
+                            class="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold ${tx.type === 'debit' ? 'text-rose-700 bg-rose-50/50' : 'text-emerald-700 bg-emerald-50/50'} focus:border-dbs-red focus:outline-none">
+                            <option value="debit" ${tx.type === 'debit' ? 'selected' : ''}>Debit / Spent (-)</option>
+                            <option value="credit" ${tx.type === 'credit' ? 'selected' : ''}>Credit / Added (+)</option>
+                        </select>
+                    </td>
+                    <td class="py-2 px-2">
+                        <div class="relative">
+                            <span class="absolute left-2.5 top-1.5 text-slate-400 text-xs">₹</span>
+                            <input type="text" inputmode="text" placeholder="0 or =a+b" value="${tx.amount}"
+                                oninput="previewBackwardTxAmount(${idx}, this.value)"
+                                onblur="commitBackwardTxAmount(${idx}, this)"
+                                onkeydown="handleFormulaKeydown(event, this)"
+                                class="w-28 rounded-lg border border-slate-300 pl-6 pr-2 py-1 text-xs font-semibold text-slate-900 focus:border-dbs-red focus:outline-none">
+                        </div>
+                    </td>
+                    <td class="py-2 px-2">
+                        <input type="text" placeholder="e.g. UPI / ATM" value="${escapeHtml(tx.note || '')}"
+                            oninput="updateBackwardTransaction(${idx}, 'note', this.value)"
+                            class="w-full min-w-[90px] rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 focus:border-dbs-red focus:outline-none">
+                    </td>
+                    <td class="py-2 px-2 text-right">
+                        <button type="button" onclick="removeBackwardTransaction(${idx})" class="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition" title="Remove transaction">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function handleBackwardAnchorChange() {
+            let day = parseInt(document.getElementById('bwCurrentDay').value, 10) || 1;
+            day = Math.max(1, Math.min(monthDays, day));
+            const bal = Math.max(0, parseFloat(document.getElementById('bwCurrentBalance').value) || 0);
+
+            backwardState.currentDay = day;
+            backwardState.currentBalance = bal;
+
+            backwardState.transactions.forEach(tx => {
+                if (tx.day > day) tx.day = day;
+            });
+
+            renderBackwardTransactions();
+            syncBackwardToDailyBalances();
+            recalculate();
+        }
+
+        function addBackwardTransaction() {
+            backwardState.transactions.push({
+                day: backwardState.currentDay,
+                type: 'debit',
+                amount: 1000,
+                note: ''
+            });
+            renderBackwardTransactions();
+            syncBackwardToDailyBalances();
+            recalculate();
+        }
+
+        function updateBackwardTransaction(idx, field, val) {
+            const tx = backwardState.transactions[idx];
+            if (!tx) return;
+
+            if (field === 'day') {
+                tx.day = Math.max(1, Math.min(backwardState.currentDay, parseInt(val, 10) || 1));
+                renderBackwardTransactions();
+            } else if (field === 'type') {
+                tx.type = val === 'credit' ? 'credit' : 'debit';
+                renderBackwardTransactions();
+            } else if (field === 'amount') {
+                const evaluated = evaluateAlgebraicExpression(val);
+                tx.amount = (evaluated === null || isNaN(evaluated)) ? 0 : Math.max(0, evaluated);
+            } else if (field === 'note') {
+                tx.note = val;
+                saveActiveStateToStorage();
+                return;
+            }
+
+            syncBackwardToDailyBalances();
+            recalculate();
+        }
+
+        function previewBackwardTxAmount(idx, rawVal) {
+            const tx = backwardState.transactions[idx];
+            if (!tx) return;
+            const evaluated = evaluateAlgebraicExpression(rawVal);
+            if (evaluated === null) {
+                tx.amount = 0;
+                syncBackwardToDailyBalances();
+                recalculate();
+            } else if (!isNaN(evaluated)) {
+                tx.amount = Math.max(0, evaluated);
+                syncBackwardToDailyBalances();
+                recalculate();
+            }
+        }
+
+        function commitBackwardTxAmount(idx, inputEl) {
+            const tx = backwardState.transactions[idx];
+            if (!tx) return;
+            const evaluated = evaluateAlgebraicExpression(inputEl.value);
+            if (evaluated === null) {
+                tx.amount = 0;
+                inputEl.value = 0;
+            } else if (isNaN(evaluated)) {
+                showToast('Invalid formula. Example: =2000+500', 'error');
+                inputEl.value = tx.amount;
+            } else {
+                tx.amount = Math.max(0, evaluated);
+                inputEl.value = tx.amount;
+            }
+            syncBackwardToDailyBalances();
+            recalculate();
+        }
+
+        function removeBackwardTransaction(idx) {
+            backwardState.transactions.splice(idx, 1);
+            renderBackwardTransactions();
+            syncBackwardToDailyBalances();
+            recalculate();
+        }
+
+        function pushBackwardToGrid() {
+            syncBackwardToDailyBalances();
+            switchInputMode('grid');
+            showToast('Reconstructed EOD balances loaded into Day Grid. You can now project remaining days!');
+        }
+
+        // =========================================================================
+        // PERSISTENCE & SNAPSHOTS (localStorage + JSON Backup)
+        // =========================================================================
+        function serializeCurrentState() {
+            return {
+                version: 1,
+                updatedAt: new Date().toISOString(),
+                tierKey: document.getElementById('tierSelect')?.value || 'standard',
+                customTier: {
+                    mab: parseFloat(document.getElementById('customTargetMab')?.value) || 10000,
+                    rate: parseFloat(document.getElementById('customPenaltyRate')?.value) || 6,
+                    cap: parseFloat(document.getElementById('customPenaltyCap')?.value) || 500
+                },
+                gstEnabled: Boolean(document.getElementById('gstToggle')?.checked),
+                monthDays,
+                currentMode,
+                dailyBalances: dailyBalances.slice(0, 31),
+                dayTxnLogs: JSON.parse(JSON.stringify(dayTxnLogs)),
+                rangeRows: JSON.parse(JSON.stringify(rangeRows)),
+                backwardState: JSON.parse(JSON.stringify(backwardState))
+            };
+        }
+
+        function saveActiveStateToStorage() {
+            try {
+                localStorage.setItem(STORAGE_ACTIVE_KEY, JSON.stringify(serializeCurrentState()));
+                const badge = document.getElementById('autoSaveBadge');
+                if (badge) {
+                    badge.classList.remove('hidden');
+                    badge.classList.add('md:inline-flex');
+                }
+            } catch (e) {
+                // Ignore storage quota or private mode restrictions gracefully
+            }
+        }
+
+        function applySerializedState(state) {
+            if (!state || typeof state !== 'object') return false;
+
+            const validTiers = Object.keys(TIERS);
+            const tierKey = validTiers.includes(state.tierKey) ? state.tierKey : 'standard';
+            const tierSelect = document.getElementById('tierSelect');
+            if (tierSelect) tierSelect.value = tierKey;
+
+            if (state.customTier) {
+                const mabEl = document.getElementById('customTargetMab');
+                const rateEl = document.getElementById('customPenaltyRate');
+                const capEl = document.getElementById('customPenaltyCap');
+                if (mabEl) mabEl.value = Math.max(0, Number(state.customTier.mab) || 10000);
+                if (rateEl) rateEl.value = Math.max(0, Number(state.customTier.rate) || 6);
+                if (capEl) capEl.value = Math.max(0, Number(state.customTier.cap) || 500);
+            }
+
+            const customBox = document.getElementById('customTierBox');
+            if (customBox) {
+                customBox.classList.toggle('hidden', tierKey !== 'custom');
+            }
+
+            const gstToggle = document.getElementById('gstToggle');
+            if (gstToggle) {
+                gstToggle.checked = state.gstEnabled !== undefined ? Boolean(state.gstEnabled) : true;
+            }
+
+            const days = [28, 29, 30, 31].includes(Number(state.monthDays)) ? Number(state.monthDays) : 30;
+            monthDays = days;
+
+            dailyBalances = new Array(31).fill(null);
+            if (Array.isArray(state.dailyBalances)) {
+                for (let i = 0; i < Math.min(31, state.dailyBalances.length); i++) {
+                    const v = state.dailyBalances[i];
+                    dailyBalances[i] = (v === null || v === undefined || isNaN(Number(v))) ? null : Math.max(0, Number(v));
+                }
+            }
+
+            dayTxnLogs = (state.dayTxnLogs && typeof state.dayTxnLogs === 'object')
+                ? JSON.parse(JSON.stringify(state.dayTxnLogs))
+                : {};
+
+            rangeRows = Array.isArray(state.rangeRows)
+                ? state.rangeRows.map(r => ({
+                    start: Math.min(days, Math.max(1, parseInt(r.start, 10) || 1)),
+                    end: Math.min(days, Math.max(1, parseInt(r.end, 10) || days)),
+                    balance: Math.max(0, Number(r.balance) || 0)
+                }))
+                : [];
+
+            if (state.backwardState && typeof state.backwardState === 'object') {
+                const curDay = Math.min(days, Math.max(1, parseInt(state.backwardState.currentDay, 10) || 1));
+                backwardState = {
+                    currentDay: curDay,
+                    currentBalance: Math.max(0, Number(state.backwardState.currentBalance) || 0),
+                    transactions: Array.isArray(state.backwardState.transactions)
+                        ? state.backwardState.transactions.map(t => ({
+                            day: Math.min(curDay, Math.max(1, parseInt(t.day, 10) || 1)),
+                            type: t.type === 'credit' ? 'credit' : 'debit',
+                            amount: Math.max(0, Number(t.amount) || 0),
+                            note: String(t.note || '')
+                        }))
+                        : []
+                };
+            }
+
+            const targetMode = ['range', 'grid', 'backward'].includes(state.currentMode) ? state.currentMode : 'range';
+            currentMode = targetMode;
+
+            // Update Month Day buttons & labels
+            document.querySelectorAll('.month-btn').forEach(btn => {
+                const d = parseInt(btn.dataset.days, 10);
+                btn.className = d === days
+                    ? 'month-btn py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition'
+                    : 'month-btn py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+            });
+            document.getElementById('daysCountBadge').textContent = `${days}-Day Month`;
+            document.querySelectorAll('.month-days-label').forEach(el => el.textContent = days);
+
+            const gridFillEnd = document.getElementById('gridFillEnd');
+            const gridFillStart = document.getElementById('gridFillStart');
+            const bwCurrentDay = document.getElementById('bwCurrentDay');
+            const bwCurrentBalance = document.getElementById('bwCurrentBalance');
+            if (gridFillEnd) { gridFillEnd.value = days; gridFillEnd.max = days; }
+            if (gridFillStart) { gridFillStart.max = days; }
+            if (bwCurrentDay) { bwCurrentDay.max = days; bwCurrentDay.value = backwardState.currentDay; }
+            if (bwCurrentBalance) { bwCurrentBalance.value = backwardState.currentBalance; }
+
+            const midLabel = document.getElementById('chartMidDayLabel');
+            const endLabel = document.getElementById('chartEndDayLabel');
+            if (midLabel) midLabel.textContent = `Day ${Math.floor(days / 2)}`;
+            if (endLabel) endLabel.textContent = `Day ${days}`;
+
+            // Activate mode tabs & panels without overwriting deserialized arrays
+            const inactiveTabClass = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+            const activeTabClass = 'tab-active px-3 py-1.5 rounded-lg text-xs font-semibold transition';
+            document.getElementById('tabRangeBtn').className = targetMode === 'range' ? activeTabClass : inactiveTabClass;
+            document.getElementById('tabGridBtn').className = targetMode === 'grid' ? activeTabClass : inactiveTabClass;
+            document.getElementById('tabBackwardBtn').className = (targetMode === 'backward' ? activeTabClass : inactiveTabClass) + ' flex items-center space-x-1';
+
+            document.getElementById('rangeModePanel').classList.toggle('hidden', targetMode !== 'range');
+            document.getElementById('gridModePanel').classList.toggle('hidden', targetMode !== 'grid');
+            document.getElementById('backwardModePanel').classList.toggle('hidden', targetMode !== 'backward');
+
+            if (targetMode === 'range') {
+                syncRangesToDailyBalances();
+                renderRangeTable();
+            } else if (targetMode === 'grid') {
+                renderDayGrid();
+            } else {
+                syncBackwardToDailyBalances();
+                renderBackwardTransactions();
+            }
+
+            recalculate(false);
+            return true;
+        }
+
+        function getSavedSnapshots() {
+            try {
+                const raw = localStorage.getItem(STORAGE_SNAPSHOTS_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function setSavedSnapshots(list) {
+            try {
+                localStorage.setItem(STORAGE_SNAPSHOTS_KEY, JSON.stringify(list));
+            } catch (e) {
+                showToast('Unable to save snapshot to browser storage.', 'error');
+            }
+            updateSavedCountBadge();
+        }
+
+        function updateSavedCountBadge() {
+            const list = getSavedSnapshots();
+            const badge = document.getElementById('savedCountBadge');
+            const listCount = document.getElementById('snapshotListCount');
+            if (badge) badge.textContent = list.length;
+            if (listCount) listCount.textContent = `${list.length} saved`;
+        }
+
+        function openSaveModal() {
+            const modal = document.getElementById('saveModal');
+            const input = document.getElementById('snapshotNameInput');
+            if (input && !input.value.trim()) {
+                const now = new Date();
+                const monthName = now.toLocaleString('en-US', { month: 'short' });
+                const tier = getActiveTierRules();
+                input.value = `${monthName} ${now.getFullYear()} - ${tier.name}`;
+            }
+            renderSavedSnapshotsList();
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeSaveModal() {
+            const modal = document.getElementById('saveModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function saveNamedSnapshot() {
+            const input = document.getElementById('snapshotNameInput');
+            const name = (input?.value || '').trim() || `Snapshot ${new Date().toLocaleDateString('en-IN')}`;
+            const tier = getActiveTierRules();
+
+            let sum = 0;
+            for (let d = 0; d < monthDays; d++) {
+                if (dailyBalances[d] !== null) sum += dailyBalances[d];
+            }
+            const mab = sum / monthDays;
+
+            const snapshots = getSavedSnapshots();
+            snapshots.unshift({
+                id: Date.now().toString(36),
+                name,
+                savedAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }),
+                summary: `${tier.name} • ${monthDays}d • MAB ${formatINR(mab, 0)}`,
+                state: serializeCurrentState()
+            });
+
+            setSavedSnapshots(snapshots);
+            if (input) input.value = '';
+            renderSavedSnapshotsList();
+            showToast(`Saved snapshot "${name}"`);
+        }
+
+        function renderSavedSnapshotsList() {
+            const container = document.getElementById('savedSnapshotsList');
+            if (!container) return;
+            const snapshots = getSavedSnapshots();
+            updateSavedCountBadge();
+
+            if (snapshots.length === 0) {
+                container.innerHTML = `<div class="p-6 text-center text-xs text-slate-500">No saved snapshots yet. Give your current month a name above and click Save Snapshot.</div>`;
+                return;
+            }
+
+            container.innerHTML = '';
+            snapshots.forEach((snap, idx) => {
+                const row = document.createElement('div');
+                row.className = 'p-3 flex items-center justify-between gap-3 bg-white hover:bg-slate-50 transition';
+                row.innerHTML = `
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(snap.name)}</div>
+                        <div class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(snap.summary || '')} &bull; ${escapeHtml(snap.savedAt || '')}</div>
+                    </div>
+                    <div class="flex items-center space-x-1.5 shrink-0">
+                        <button type="button" onclick="loadNamedSnapshot(${idx})" class="px-2.5 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition">
+                            Load
+                        </button>
+                        <button type="button" onclick="deleteNamedSnapshot(${idx})" class="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition" title="Delete snapshot">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function loadNamedSnapshot(idx) {
+            const snapshots = getSavedSnapshots();
+            const snap = snapshots[idx];
+            if (!snap || !snap.state) return;
+            applySerializedState(snap.state);
+            saveActiveStateToStorage();
+            closeSaveModal();
+            showToast(`Loaded "${snap.name}"`);
+        }
+
+        function deleteNamedSnapshot(idx) {
+            const snapshots = getSavedSnapshots();
+            const removed = snapshots.splice(idx, 1);
+            setSavedSnapshots(snapshots);
+            renderSavedSnapshotsList();
+            if (removed.length > 0) {
+                showToast(`Deleted "${removed[0].name}"`);
+            }
+        }
+
+        function exportBackupJSON() {
+            const payload = {
+                app: 'digibank_mab_calculator',
+                exportedAt: new Date().toISOString(),
+                activeState: serializeCurrentState(),
+                snapshots: getSavedSnapshots()
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `digibank_MAB_Backup_${new Date().toISOString().slice(0, 10)}.json`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('Downloaded JSON backup file.');
+        }
+
+        function importBackupJSON(event) {
+            const file = event.target?.files?.[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed.activeState) {
+                        applySerializedState(parsed.activeState);
+                        saveActiveStateToStorage();
+                    } else if (parsed.dailyBalances || parsed.rangeRows) {
+                        applySerializedState(parsed);
+                        saveActiveStateToStorage();
+                    } else {
+                        throw new Error('Invalid backup format');
+                    }
+
+                    if (Array.isArray(parsed.snapshots)) {
+                        const existing = getSavedSnapshots();
+                        setSavedSnapshots([...parsed.snapshots, ...existing]);
+                        renderSavedSnapshotsList();
+                    }
+                    showToast('Backup restored successfully!');
+                } catch (err) {
+                    showToast('Invalid JSON backup file.', 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // =========================================================================
+        // CORE MAB & PENALTY CALCULATION ENGINE
+        // =========================================================================
+        function recalculate(persist = true) {
+            const tier = getActiveTierRules();
+            const includeGst = Boolean(document.getElementById('gstToggle')?.checked);
+
+            let sumEntered = 0;
+            let enteredDaysCount = 0;
+
+            for (let d = 0; d < monthDays; d++) {
+                if (dailyBalances[d] !== null) {
+                    sumEntered += dailyBalances[d];
+                    enteredDaysCount++;
+                }
+            }
+
+            // Full-month MAB treats unentered days as ₹0 closing balance
+            const fullMonthMab = sumEntered / monthDays;
+            const elapsedMab = enteredDaysCount > 0 ? (sumEntered / enteredDaysCount) : 0;
+
+            // Shortfall & Penalty based on Full-Month MAB
+            const shortfall = Math.max(0, tier.mab - fullMonthMab);
+            let basePenalty = 0;
+            if (shortfall > 0 && tier.mab > 0) {
+                const rawPenalty = (tier.rate / 100) * shortfall;
+                basePenalty = tier.cap > 0 ? Math.min(tier.cap, rawPenalty) : rawPenalty;
+            }
+
+            const gstAmount = includeGst ? (basePenalty * 0.18) : 0;
+            const totalCharge = basePenalty + gstAmount;
+
+            // Update Primary Metrics UI
+            document.getElementById('fullMonthMabDisplay').textContent = formatINR(fullMonthMab, fullMonthMab % 1 !== 0 ? 2 : 0);
+            document.getElementById('targetMabDisplay').textContent = formatINR(tier.mab);
+            document.getElementById('cumulativeBalanceSubtext').textContent = `Target Sum: ${formatINR(tier.mab * monthDays)}`;
+
+            if (enteredDaysCount > 0 && enteredDaysCount < monthDays) {
+                document.getElementById('elapsedMabSubtext').textContent = `Elapsed (${enteredDaysCount}d avg): ${formatINR(elapsedMab, 0)}`;
+            } else {
+                document.getElementById('elapsedMabSubtext').textContent = `Sum: ${formatINR(sumEntered)} ÷ ${monthDays}d`;
+            }
+
+            // Status Banner
+            const banner = document.getElementById('statusBanner');
+            const dot = document.getElementById('statusDot');
+            const title = document.getElementById('statusTitle');
+            const sub = document.getElementById('statusSub');
+
+            if (shortfall <= 0) {
+                banner.className = 'rounded-xl p-3.5 mb-5 flex items-center justify-between border bg-emerald-50 border-emerald-200 text-emerald-900';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+                title.textContent = 'MAB Maintained (No Penalty)';
+                sub.className = 'text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800';
+                sub.textContent = `+${formatINR(fullMonthMab - tier.mab)} buffer`;
+            } else {
+                banner.className = 'rounded-xl p-3.5 mb-5 flex items-center justify-between border bg-rose-50 border-rose-200 text-rose-900';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-600';
+                title.textContent = 'Shortfall Detected';
+                sub.className = 'text-xs font-semibold px-2 py-0.5 rounded-md bg-rose-100 text-rose-800';
+                sub.textContent = `-${formatINR(shortfall, 0)} short`;
+            }
+
+            // Breakdown values
+            document.getElementById('shortfallDisplay').textContent = formatINR(shortfall, shortfall % 1 !== 0 ? 2 : 0);
+            document.getElementById('penaltyRuleLabel').textContent = `${tier.rate}%, max ${formatINR(tier.cap)}`;
+            document.getElementById('basePenaltyDisplay').textContent = formatINR(basePenalty, 2);
+            document.getElementById('gstAmountDisplay').textContent = formatINR(gstAmount, 2);
+            document.getElementById('gstRow').style.opacity = includeGst ? '1' : '0.45';
+            document.getElementById('totalChargeDisplay').textContent = formatINR(totalCharge, 2);
+            document.getElementById('totalChargeDisplay').className = totalCharge > 0
+                ? 'text-xl font-extrabold text-dbs-red'
+                : 'text-xl font-extrabold text-emerald-600';
+
+            // Mid-Month Catch-Up Advisor Logic
+            const catchUpCard = document.getElementById('catchUpCard');
+            const remainingDays = monthDays - enteredDaysCount;
+            const targetCumulative = tier.mab * monthDays;
+
+            if (remainingDays > 0 && sumEntered < targetCumulative) {
+                const neededCumulative = targetCumulative - sumEntered;
+                const requiredDaily = Math.ceil(neededCumulative / remainingDays);
+
+                catchUpCard.classList.remove('hidden');
+                document.getElementById('catchUpDescription').textContent =
+                    `You've logged ${enteredDaysCount} of ${monthDays} days (cumulative ${formatINR(sumEntered)}). Maintain at least the balance below for the remaining days to hit ${formatINR(tier.mab)} MAB with ₹0 penalty:`;
+                document.getElementById('catchUpRequiredDaily').textContent = `${formatINR(requiredDaily)} / day`;
+                document.getElementById('catchUpRemainingDays').textContent = `for ${remainingDays} day${remainingDays > 1 ? 's' : ''}`;
+                catchUpCard.dataset.requiredDaily = requiredDaily;
+            } else {
+                catchUpCard.classList.add('hidden');
+            }
+
+            renderChart(tier.mab);
+            if (persist) {
+                saveActiveStateToStorage();
+            }
+        }
+
+        function autoFillCatchUp() {
+            const catchUpCard = document.getElementById('catchUpCard');
+            const req = parseFloat(catchUpCard.dataset.requiredDaily) || 0;
+
+            if (currentMode === 'backward') {
+                const curDay = backwardState.currentDay;
+                for (let d = curDay + 1; d <= monthDays; d++) {
+                    dailyBalances[d - 1] = req;
+                }
+                switchInputMode('grid');
+                showToast(`Projected Days ${curDay + 1}–${monthDays} at ${formatINR(req)}/day in Day Grid!`);
+                return;
+            }
+
+            for (let d = 0; d < monthDays; d++) {
+                if (dailyBalances[d] === null) {
+                    dailyBalances[d] = req;
+                }
+            }
+            if (currentMode === 'range') {
+                compressDailyBalancesToRanges();
+                renderRangeTable();
+            } else {
+                renderDayGrid();
+            }
+            recalculate();
+            showToast(`Auto-filled remaining days with ${formatINR(req)}/day!`);
+        }
+
+        // =========================================================================
+        // SVG BAR CHART RENDERER
+        // =========================================================================
+        function renderChart(targetMab) {
+            const svg = document.getElementById('mabChartSvg');
+            if (!svg) return;
+            const width = 420;
+            const height = 180;
+            const padTop = 16;
+            const padBottom = 8;
+            const chartHeight = height - padTop - padBottom;
+
+            let maxVal = Math.max(targetMab * 1.25, 1000);
+            for (let d = 0; d < monthDays; d++) {
+                if (dailyBalances[d] !== null && dailyBalances[d] > maxVal) {
+                    maxVal = dailyBalances[d] * 1.1;
+                }
+            }
+
+            const barSlotWidth = width / monthDays;
+            const barWidth = Math.max(4, barSlotWidth * 0.68);
+            const barOffset = (barSlotWidth - barWidth) / 2;
+
+            let svgContent = '';
+
+            // Subtle horizontal grid lines
+            [0.25, 0.5, 0.75, 1].forEach(ratio => {
+                const y = padTop + chartHeight * (1 - ratio);
+                svgContent += `<line x1="0" y1="${y.toFixed(1)}" x2="${width}" y2="${y.toFixed(1)}" stroke="#f1f5f9" stroke-width="1" />`;
+            });
+
+            // Daily bars
+            for (let d = 0; d < monthDays; d++) {
+                const val = dailyBalances[d];
+                const x = d * barSlotWidth + barOffset;
+
+                if (val === null || val === 0) {
+                    const y = padTop + chartHeight - 3;
+                    svgContent += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="3" rx="1.5" fill="#e2e8f0" />`;
+                } else {
+                    const barH = Math.max(4, (val / maxVal) * chartHeight);
+                    const y = padTop + chartHeight - barH;
+                    const color = val >= targetMab ? '#10b981' : '#f43f5e';
+                    svgContent += `
+                        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barH.toFixed(1)}" rx="2.5" fill="${color}">
+                            <title>Day ${d + 1}: ${formatINR(val)}</title>
+                        </rect>
+                    `;
+                }
+            }
+
+            // Target MAB Threshold Dashed Line
+            if (targetMab > 0) {
+                const targetY = padTop + chartHeight - (targetMab / maxVal) * chartHeight;
+                svgContent += `
+                    <line x1="0" y1="${targetY.toFixed(1)}" x2="${width}" y2="${targetY.toFixed(1)}"
+                        stroke="#111827" stroke-width="1.5" stroke-dasharray="4 3" />
+                    <rect x="4" y="${Math.max(2, targetY - 14).toFixed(1)}" width="74" height="13" rx="3" fill="#111827" />
+                    <text x="8" y="${Math.max(11, targetY - 5).toFixed(1)}" fill="#ffffff" font-size="8.5" font-weight="600" font-family="Inter, sans-serif">
+                        Target ${formatINR(targetMab)}
+                    </text>
+                `;
+            }
+
+            svg.innerHTML = svgContent;
+        }
+
+        // =========================================================================
+        // SAMPLE DATA, CLEAR & CSV EXPORT
+        // =========================================================================
+        function loadSampleData() {
+            document.getElementById('tierSelect').value = 'standard';
+            document.getElementById('customTierBox').classList.add('hidden');
+            document.getElementById('gstToggle').checked = true;
+
+            monthDays = 30;
+            document.querySelectorAll('.month-btn').forEach(btn => {
+                const d = parseInt(btn.dataset.days, 10);
+                btn.className = d === 30
+                    ? 'month-btn py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition'
+                    : 'month-btn py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+            });
+            document.getElementById('daysCountBadge').textContent = '30-Day Month';
+            document.getElementById('chartMidDayLabel').textContent = 'Day 15';
+            document.getElementById('chartEndDayLabel').textContent = 'Day 30';
+            document.querySelectorAll('.month-days-label').forEach(el => el.textContent = '30');
+
+            rangeRows = [
+                { start: 1, end: 10, balance: 15000 },
+                { start: 11, end: 20, balance: 4000 },
+                { start: 21, end: 30, balance: 6500 }
+            ];
+
+            backwardState = {
+                currentDay: 7,
+                currentBalance: 7000,
+                transactions: [
+                    { day: 7, type: 'debit', amount: 2000, note: 'UPI Transfer' },
+                    { day: 7, type: 'debit', amount: 500, note: 'Merchant Payment' }
+                ]
+            };
+
+            if (currentMode === 'backward') {
+                document.getElementById('bwCurrentDay').value = backwardState.currentDay;
+                document.getElementById('bwCurrentBalance').value = backwardState.currentBalance;
+                syncBackwardToDailyBalances();
+                renderBackwardTransactions();
+            } else {
+                syncRangesToDailyBalances();
+                if (currentMode === 'range') {
+                    renderRangeTable();
+                } else {
+                    renderDayGrid();
+                }
+            }
+            recalculate();
+            showToast('Loaded sample scenario.');
+        }
+
+        function clearAllData() {
+            const labelEl = document.getElementById('clearDataLabel');
+            const btnEl = document.getElementById('clearDataBtn');
+
+            if (!clearConfirmArmed) {
+                clearConfirmArmed = true;
+                if (labelEl) labelEl.textContent = 'Confirm Reset?';
+                if (btnEl) btnEl.classList.add('ring-2', 'ring-rose-400');
+                clearConfirmTimer = setTimeout(() => {
+                    clearConfirmArmed = false;
+                    if (labelEl) labelEl.textContent = 'Start Fresh';
+                    if (btnEl) btnEl.classList.remove('ring-2', 'ring-rose-400');
+                }, 3500);
+                return;
+            }
+
+            clearTimeout(clearConfirmTimer);
+            clearConfirmArmed = false;
+            if (labelEl) labelEl.textContent = 'Start Fresh';
+            if (btnEl) btnEl.classList.remove('ring-2', 'ring-rose-400');
+
+            dailyBalances.fill(null);
+            dayTxnLogs = {};
+            rangeRows = [];
+            backwardState.transactions = [];
+            if (currentMode === 'range') {
+                syncRangesToDailyBalances();
+                renderRangeTable();
+            } else if (currentMode === 'grid') {
+                renderDayGrid();
+            } else if (currentMode === 'backward') {
+                syncBackwardToDailyBalances();
+                renderBackwardTransactions();
+            }
+            recalculate();
+            showToast('Cleared all balances.');
+        }
+
+        function exportCSV() {
+            const tier = getActiveTierRules();
+            let csv = 'Day,EOD_Balance_INR,Required_MAB_INR,Status\n';
+            let sum = 0;
+
+            for (let d = 1; d <= monthDays; d++) {
+                const val = dailyBalances[d - 1] !== null ? dailyBalances[d - 1] : 0;
+                sum += val;
+                const status = val >= tier.mab ? 'Above Target' : 'Below Target';
+                csv += `${d},${val},${tier.mab},${status}\n`;
+            }
+
+            const mab = sum / monthDays;
+            const shortfall = Math.max(0, tier.mab - mab);
+            const rawPen = (tier.rate / 100) * shortfall;
+            const basePen = shortfall > 0 ? (tier.cap > 0 ? Math.min(tier.cap, rawPen) : rawPen) : 0;
+            const gst = document.getElementById('gstToggle').checked ? basePen * 0.18 : 0;
+
+            csv += `\nSummary,,,\n`;
+            csv += `Account Tier,${tier.name},,\n`;
+            csv += `Calculated MAB,${mab.toFixed(2)},,\n`;
+            csv += `Shortfall,${shortfall.toFixed(2)},,\n`;
+            csv += `Base Penalty,${basePen.toFixed(2)},,\n`;
+            csv += `GST (18%),${gst.toFixed(2)},,\n`;
+            csv += `Total Charge,${(basePen + gst).toFixed(2)},,\n`;
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `digibank_MAB_Report_${monthDays}days.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('Exported MAB breakdown CSV.');
+        }
+
+        // Initialize app: restore saved localStorage state or load sample scenario
+        window.addEventListener('DOMContentLoaded', () => {
+            updateSavedCountBadge();
+            let restored = false;
+            try {
+                const raw = localStorage.getItem(STORAGE_ACTIVE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    restored = applySerializedState(parsed);
+                }
+            } catch (e) {
+                restored = false;
+            }
+
+            if (!restored) {
+                loadSampleData();
+            }
+        });
+    </script>
+</body>
+</html>
